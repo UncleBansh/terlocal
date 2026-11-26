@@ -1,0 +1,376 @@
+{% extends "base.html" %}
+
+{% block title %}terneo · Терморегуляторы{% endblock %}
+
+{% block head %}
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="{{ url_for('main.manifest') }}">
+  <link rel="icon" href="{{ url_for('static', filename='icon-192.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='install.js') }}" defer></script>
+{% endblock %}
+
+{% block content %}
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('main.index') }}" aria-label="terneo — главная"><span class="brand-mark" aria-hidden="true"></span>terneo<span class="brand-dot">.</span></a>
+    <p class="connection" id="connection" role="status" data-state="waiting">Связь с сервером…</p>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" aria-labelledby="devices-label">
+      <button id="device-picker-toggle" class="button outlined compact-toggle" type="button" aria-expanded="false" aria-controls="device-picker-panel">
+        <span class="picker-caption"><span>Устройства</span><strong id="picker-device-name">Список устройств</strong></span>
+        <span id="picker-temperature" class="picker-temperature" hidden></span>
+        <span class="disclosure-arrow" aria-hidden="true"></span>
+      </button>
+      <div id="device-picker-panel" class="device-picker-panel">
+        <div class="sidebar-heading">
+          <h2 id="devices-label">Устройства</h2>
+          <span id="device-count" class="count" hidden></span>
+        </div>
+        <div id="devices" class="device-list"></div>
+        <div class="sidebar-actions">
+          <button id="add-device" class="button outlined add-device" type="button"><span aria-hidden="true">+</span> Добавить устройство</button>
+          <button id="find-devices" class="button outlined add-device find-devices" type="button">Найти в сети</button>
+          <button id="mqtt-settings" class="button outlined add-device find-devices" type="button">Настройки MQTT</button>
+          <button id="open-monthly-consumption" class="button outlined add-device find-devices" type="button">Расход за месяц</button>
+          <button id="install-app" class="button outlined add-device find-devices" type="button" hidden>Установить приложение</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section id="empty" class="panel empty" aria-labelledby="empty-title">
+        <h1 id="empty-title">Загрузка устройств</h1>
+        <p id="empty-copy">Получаем список с локального сервера.</p>
+        <button id="empty-action" class="button primary" hidden></button>
+      </section>
+
+      <div id="workspace" hidden>
+        <div class="device-heading">
+          <div>
+            <p class="eyebrow">ТЕРМОРЕГУЛЯТОР</p>
+            <h1 id="device-name"></h1>
+            <div class="device-meta">
+              <span id="device-host" class="mono"></span><span id="device-firmware"></span><span id="last-seen"></span>
+            </div>
+          </div>
+          <div class="device-actions device-heading-actions">
+            <button id="refresh" class="button outlined" type="button">Обновить данные</button>
+            <button id="device-actions-toggle" class="button outlined compact-toggle" type="button" aria-expanded="false" aria-controls="device-extra-actions">Действия <span class="disclosure-arrow" aria-hidden="true"></span></button>
+            <div id="device-extra-actions" class="device-actions device-extra-actions">
+              <button id="rename-device" class="button outlined" type="button">Переименовать</button>
+              <button id="show-pairing-pin" class="button outlined" type="button" aria-controls="pairing-pin">Показать PIN</button>
+              <button id="delete-device" class="button outlined delete-trigger" type="button">Удалить из панели</button>
+            </div>
+          </div>
+        </div>
+        <p id="pairing-pin" class="feedback" role="status" hidden></p>
+        <p id="device-notice" class="notice" role="status" hidden></p>
+        <p id="feedback" class="feedback" role="status" hidden></p>
+
+        <nav class="views" aria-label="Разделы устройства">
+          <button type="button" data-view="overview" aria-controls="overview" aria-current="true"><span class="wide-nav-label">Управление</span><span class="compact-nav-label">Обзор</span></button>
+          <button type="button" data-view="schedule" aria-controls="schedule">Расписание</button>
+          <button type="button" data-view="diagnostics" aria-controls="diagnostics"><span class="wide-nav-label">Диагностика</span><span class="compact-nav-label">Статус</span><span id="diagnostics-count" class="diagnostic-count" hidden></span></button>
+          <button type="button" data-view="events" aria-controls="events">Журнал</button>
+        </nav>
+
+        <div id="overview">
+          <div class="overview-grid">
+            <section class="panel readings" aria-labelledby="readings-title">
+              <div class="section-heading">
+                <h2 id="readings-title">Температура</h2>
+                <span id="load" class="status" data-state="waiting">Нет данных</span>
+              </div>
+              <p id="current-label" class="subtle">Датчик пола</p>
+              <p class="hero-value"><span id="current-temp">—</span><span class="degree"> °C</span></p>
+              <dl class="metrics">
+                <div><dt>Уставка</dt><dd id="measured-target">—</dd></div>
+                <div><dt id="additional-label">Воздух</dt><dd id="additional-temp">—</dd></div>
+                <div><dt>Wi-Fi</dt><dd id="wifi">—</dd></div>
+              </dl>
+            </section>
+
+            <section class="panel controls" aria-labelledby="controls-title">
+              <div class="section-heading">
+                <h2 id="controls-title">Настройки</h2>
+                <span id="power-status" class="subtle"></span>
+              </div>
+              <form id="settings-form">
+                <fieldset id="settings-fields" disabled>
+                  <div class="control-row">
+                    <label for="power">Терморегулятор включён</label>
+                    <input id="power" class="switch" type="checkbox" role="switch">
+                  </div>
+                  <div class="control-row">
+                    <label for="mode">Режим</label>
+                    <select id="mode">
+                      <option value="">Текущий режим</option>
+                      <option value="manual">Ручной</option>
+                      <option value="schedule">По расписанию</option>
+                    </select>
+                  </div>
+                  <div class="control-row">
+                    <label for="target">Уставка, °C</label>
+                    <div class="stepper">
+                      <button type="button" id="target-down" aria-label="Уменьшить уставку на один градус">−</button>
+                      <input id="target" type="number" step="1" inputmode="numeric">
+                      <button type="button" id="target-up" aria-label="Увеличить уставку на один градус">+</button>
+                    </div>
+                  </div>
+                  <div class="control-footer">
+                    <p id="target-hint" class="subtle"></p>
+                    <button id="settings-save" type="submit" class="button primary">Применить</button>
+                  </div>
+                </fieldset>
+              </form>
+            </section>
+          </div>
+
+          <section class="panel consumption" aria-labelledby="consumption-title">
+            <div class="section-heading">
+              <h2 id="consumption-title">Потребление</h2>
+              <label class="sr-only" for="consumption-period">Период потребления</label>
+              <select id="consumption-period">
+                <option value="day">24 часа</option>
+                <option value="week">7 дней</option>
+              </select>
+            </div>
+            <form id="rated-power-form" class="rated-power-form">
+              <label for="rated-power">Мощность кабеля, Вт</label>
+              <input id="rated-power" type="number" min="1" max="25000" step="1" inputmode="numeric" placeholder="Например, 600">
+              <button id="rated-power-save" class="button outlined" type="submit">Сохранить</button>
+            </form>
+            <dl class="metrics" id="consumption-metrics" hidden>
+              <div><dt>Мощность сейчас</dt><dd id="consumption-current">—</dd></div>
+              <div><dt>Средняя мощность</dt><dd id="consumption-average">—</dd></div>
+              <div><dt>Расход</dt><dd id="consumption-energy">—</dd></div>
+            </dl>
+            <div id="consumption-plot" class="consumption-plot" hidden>
+              <div id="consumption-bars" class="consumption-bars" role="img" aria-label="Средняя мощность за период"></div>
+              <div class="consumption-axis subtle" aria-hidden="true"><span id="consumption-start"></span><span>Сейчас</span></div>
+            </div>
+            <p id="consumption-detail" class="subtle chart-message" role="status"></p>
+            <p id="consumption-message" class="feedback" role="status" hidden></p>
+          </section>
+
+          <section class="panel history" aria-labelledby="history-title">
+            <div class="section-heading">
+              <h2 id="history-title">История температуры</h2>
+              <label class="sr-only" for="history-limit">Число измерений</label>
+              <select id="history-limit">
+                <option value="60">60 замеров</option>
+                <option value="200">200 замеров</option>
+                <option value="1000">1000 замеров</option>
+              </select>
+            </div>
+            <ul class="legend" id="legend" hidden>
+              <li class="legend-actual" id="history-sensor">Пол</li>
+              <li class="legend-target">Уставка</li>
+            </ul>
+            <div id="plot" class="plot" hidden>
+              <canvas id="chart" role="img" aria-label="График температуры и уставки"></canvas>
+            </div>
+            <p class="subtle chart-message" id="history-message" role="status"></p>
+          </section>
+        </div>
+
+        <section id="schedule" class="panel schedule" aria-labelledby="schedule-title" hidden>
+          <div class="section-heading">
+            <div><h2 id="schedule-title">Расписание нагрева</h2><p class="subtle schedule-time">Время по часам терморегулятора</p></div>
+            <button id="schedule-reload" type="button" class="button outlined">Обновить неделю</button>
+          </div>
+          <p id="schedule-diagnostic" class="notice" role="status" hidden></p>
+          <p id="schedule-message" class="feedback" role="status" hidden></p>
+          <div id="schedule-content" hidden>
+            <div id="week-days" class="week-days" role="group" aria-label="Дни недели"></div>
+            <div class="day-editor">
+              <div class="section-heading day-heading"><h3 id="day-title"></h3><p id="day-status" class="subtle"></p></div>
+              <form id="schedule-form" aria-labelledby="day-title">
+                <fieldset id="schedule-fields" disabled>
+                  <div class="period-head"><span>Начало</span><span>Температура, °C</span></div>
+                  <div id="periods"></div>
+                  <button id="period-add" class="button outlined" type="button">+ Добавить период</button>
+                  <div class="schedule-actions">
+                    <button id="schedule-reset" class="button outlined" type="button" hidden>Отменить правки</button>
+                    <button id="schedule-copy" class="button outlined" type="button">Копировать на дни</button>
+                    <button id="schedule-save" class="button primary" type="submit">Сохранить день</button>
+                  </div>
+                </fieldset>
+                <p id="day-message" class="feedback" role="status" hidden></p>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <section id="diagnostics" class="panel diagnostics" aria-labelledby="diagnostics-title" hidden>
+          <div class="section-heading"><h2 id="diagnostics-title">Диагностика терморегулятора</h2></div>
+          <dl class="diagnostic-list">
+            <div class="diagnostic-row"><dt>Связь</dt><dd><span id="link-state" class="diagnostic-state"></span><p id="link-detail" class="subtle"></p></dd></div>
+            <div id="mqtt-row" class="diagnostic-row" hidden><dt>MQTT</dt><dd>
+              <span id="mqtt-state" class="diagnostic-state"></span><p id="mqtt-detail" class="subtle"></p>
+              <div class="clock-actions"><button id="setup-device-mqtt" class="button outlined" type="button" hidden>Настроить MQTT на устройстве</button></div>
+            </dd></div>
+            <div class="diagnostic-row"><dt>Часы</dt><dd>
+              <span id="clock-state" class="diagnostic-state"></span><p id="clock-detail" class="subtle"></p>
+              <div class="clock-actions">
+                <div class="device-actions">
+                  <button id="sync-clock" class="button primary" type="button" aria-describedby="clock-sync-note">Синхронизировать время</button>
+                  <button id="check-clock" class="button outlined" type="button">Сверить время с сервером</button>
+                </div>
+                <p id="clock-sync-note" class="subtle"></p>
+              </div>
+            </dd></div>
+            <div class="diagnostic-row"><dt>Датчик пола</dt><dd><span id="floor-state" class="diagnostic-state"></span><p id="floor-detail" class="subtle"></p></dd></div>
+            <div class="diagnostic-row"><dt>Датчик воздуха</dt><dd><span id="air-state" class="diagnostic-state"></span><p id="air-detail" class="subtle"></p></dd></div>
+          </dl>
+          <p id="diagnostics-mode" class="subtle" hidden></p>
+        </section>
+        <section id="events" class="panel events" aria-labelledby="events-title" hidden>
+          <div class="section-heading">
+            <h2 id="events-title">Журнал событий</h2>
+            <button id="events-refresh" class="button outlined" type="button">Обновить</button>
+          </div>
+          <p id="events-message" class="subtle" role="status"></p>
+          <ol id="event-list" class="event-list"></ol>
+          <button id="events-more" class="button outlined events-more" type="button" hidden>Показать ещё</button>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="discovery-dialog" aria-labelledby="discovery-title">
+    <div class="section-heading"><h2 id="discovery-title">Терморегуляторы в сети</h2></div>
+    <p id="discovery-status" class="subtle" role="status"></p>
+    <ul id="discovery-list" class="discovery-list"></ul>
+    <div class="dialog-actions"><button id="discovery-close" class="button outlined" type="button" autofocus>Закрыть</button></div>
+  </dialog>
+  <dialog id="add-dialog" aria-labelledby="add-title">
+    <form id="add-form">
+      <div class="section-heading"><h2 id="add-title">Добавить устройство</h2></div>
+      <label for="add-name">Название</label>
+      <input id="add-name" name="name" maxlength="80" placeholder="Например, ванная" required autofocus>
+      <label for="add-host">IP терморегулятора</label>
+      <input id="add-host" name="host" placeholder="192.168.1.42" inputmode="decimal" maxlength="15" required>
+      <div id="add-serial-field" hidden>
+        <label for="add-serial">Серийный номер</label>
+        <input id="add-serial" name="serial" minlength="16" maxlength="128" pattern="[0-9A-Fa-f]+" spellcheck="false" disabled>
+      </div>
+      <button id="add-cloud-toggle" class="button outlined" type="button" aria-expanded="false" aria-controls="add-cloud-fields">Изменить Cloud name</button>
+      <fieldset id="add-cloud-fields" class="add-cloud-fields" hidden disabled>
+        <label for="add-cloud-name">Cloud name</label>
+        <input id="add-cloud-name" name="cloud_name" placeholder="cloud.example.net" maxlength="253" autocapitalize="none" spellcheck="false" aria-describedby="add-cloud-help" required>
+        <p id="add-cloud-help" class="subtle">Укажите домен или IP совместимого облачного сервера. Порт 8080 обслуживает локальную панель.</p>
+      </fieldset>
+      <p id="add-message" class="feedback" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button id="dialog-close" class="button outlined" type="button">Отмена</button>
+        <button id="add-submit" class="button primary" type="submit">Добавить</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="mqtt-settings-dialog" aria-labelledby="mqtt-settings-title">
+    <form id="mqtt-settings-form">
+      <div class="section-heading"><h2 id="mqtt-settings-title">Настройки MQTT</h2></div>
+      <p class="subtle">Адрес брокера в Wi-Fi сети терморегуляторов. Панель использует его при добавлении устройства.</p>
+      <label for="mqtt-device-host">Хост брокера</label>
+      <input id="mqtt-device-host" placeholder="192.168.1.10" maxlength="253" autocapitalize="none" spellcheck="false" required autofocus>
+      <label for="mqtt-device-port">Порт брокера</label>
+      <input id="mqtt-device-port" type="number" min="1" max="65535" step="1" required>
+      <p id="mqtt-settings-message" class="feedback" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button id="mqtt-settings-close" class="button outlined" type="button">Закрыть</button>
+        <button id="mqtt-settings-save" class="button primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="monthly-consumption-dialog" aria-labelledby="monthly-consumption-title">
+    <div class="section-heading monthly-heading">
+      <h2 id="monthly-consumption-title">Расход за месяц</h2>
+      <button id="monthly-close" class="button outlined" type="button" autofocus>Закрыть</button>
+    </div>
+    <div class="monthly-fields">
+      <div>
+        <label for="billing-month">Месяц (МСК)</label>
+        <input id="billing-month" type="month" placeholder="ГГГГ-ММ">
+      </div>
+      <form id="tariff-form">
+        <label for="energy-tariff">Единый тариф, ₽/кВт·ч</label>
+        <div class="tariff-input">
+          <input id="energy-tariff" type="text" inputmode="decimal" maxlength="11" placeholder="Например, 6,50">
+          <button id="tariff-save" class="button outlined" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </div>
+    <dl class="metrics monthly-totals">
+      <div><dt>Общее потребление</dt><dd id="monthly-energy">—</dd></div>
+      <div><dt>Общая стоимость</dt><dd id="monthly-cost">—</dd></div>
+    </dl>
+    <p id="monthly-detail" class="subtle chart-message" role="status"></p>
+    <div class="monthly-table-wrap" id="monthly-table-wrap" hidden>
+      <table class="monthly-table" role="table" aria-label="Потребление по устройствам">
+        <thead><tr><th scope="col">Устройство</th><th scope="col">Потребление</th><th scope="col">Стоимость</th><th scope="col">Показания</th></tr></thead>
+        <tbody id="monthly-devices"></tbody>
+      </table>
+    </div>
+    <p id="monthly-message" class="feedback" role="status" hidden></p>
+  </dialog>
+  <dialog id="install-dialog" aria-labelledby="install-title">
+    <div class="section-heading"><h2 id="install-title">Установить Terneo</h2></div>
+    <ul class="install-steps">
+      <li><strong>Android, Chrome</strong> — выберите установку приложения или создание ярлыка в меню ⋮.</li>
+      <li><strong>iPhone и iPad, Safari</strong> — «Поделиться» → «На экран „Домой“» → «Открывать как веб‑приложение».</li>
+      <li><strong>Компьютер, Chrome или Edge</strong> — выберите установку сайта как приложения в меню браузера.</li>
+    </ul>
+    <div class="dialog-actions">
+      <form method="dialog"><button class="button outlined" type="submit">Закрыть</button></form>
+    </div>
+  </dialog>
+  <dialog id="rename-dialog" aria-labelledby="rename-title">
+    <form id="rename-form">
+      <div class="section-heading"><h2 id="rename-title">Переименовать терморегулятор</h2></div>
+      <p class="subtle">Имя сохранится в веб-панели.</p>
+      <label for="rename-name">Название</label>
+      <input id="rename-name" maxlength="80" required autofocus>
+      <p id="rename-message" class="feedback" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button id="rename-cancel" class="button outlined" type="button">Отмена</button>
+        <button id="rename-submit" class="button primary" type="submit">Сохранить имя</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-target delete-description">
+    <form id="delete-form">
+      <div class="section-heading"><h2 id="delete-title">Удалить терморегулятор?</h2></div>
+      <p id="delete-target" class="delete-target"></p>
+      <p id="delete-description" class="subtle">Запись и история измерений будут удалены из панели. Сам терморегулятор сохранит свои настройки.</p>
+      <p id="delete-message" class="feedback" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button id="delete-cancel" class="button outlined" type="button" autofocus>Отмена</button>
+        <button id="delete-submit" class="button danger" type="submit">Удалить</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="copy-dialog" aria-labelledby="copy-title">
+    <form id="copy-form">
+      <div class="section-heading"><h2 id="copy-title">Копировать расписание</h2></div>
+      <p id="copy-source" class="subtle"></p>
+      <fieldset id="copy-fields" class="copy-fields">
+        <div class="copy-presets" role="group" aria-label="Выбрать несколько дней">
+          <button type="button" class="button outlined" data-copy-group="work">Будни</button>
+          <button type="button" class="button outlined" data-copy-group="weekend">Выходные</button>
+          <button type="button" class="button outlined" data-copy-group="all">Все остальные</button>
+        </div>
+        <div id="copy-days" class="copy-days" role="group" aria-label="Дни назначения"></div>
+      </fieldset>
+      <p id="copy-message" class="feedback" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button id="copy-cancel" class="button outlined" type="button">Закрыть</button>
+        <button id="copy-submit" class="button primary" type="submit" disabled>Заменить расписание</button>
+      </div>
+    </form>
+  </dialog>
+{% endblock %}

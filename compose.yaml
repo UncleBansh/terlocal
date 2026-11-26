@@ -1,0 +1,68 @@
+services:
+  panel:
+    build: .
+    environment:
+      TZ: ${TZ:-Europe/Moscow}
+      TERNEO_HTTP_HOST: "${TERNEO_HTTP_HOST:-0.0.0.0}"
+      TERNEO_HTTP_PORT: "${TERNEO_HTTP_PORT:-8080}"
+      TERNEO_HTTP_THREADS: "${TERNEO_HTTP_THREADS:-8}"
+      TERNEO_DB_PATH: "${TERNEO_DB_PATH:-/data/terneo.sqlite3}"
+      TERNEO_POLL_INTERVAL: "${TERNEO_POLL_INTERVAL:-30}"
+      TERNEO_DISCOVERY_PORT: "${TERNEO_DISCOVERY_PORT:-23500}"
+      TERNEO_MQTT_ONLY: "${TERNEO_MQTT_ONLY:-0}"
+      TERNEO_MQTT_HOST: "${TERNEO_MQTT_HOST-mqtt}"
+      TERNEO_MQTT_BROKER_PORT: "${TERNEO_MQTT_BROKER_PORT:-1883}"
+      TERNEO_MQTT_USER: "${TERNEO_MQTT_USER:-terneo-reader}"
+      TERNEO_MQTT_PASSWORD_FILE: "${TERNEO_MQTT_PASSWORD_FILE:-/mqtt-auth/reader.password}"
+      TERNEO_MQTT_ENROLLMENT_DIR: "${TERNEO_MQTT_ENROLLMENT_DIR-/mqtt-enrollment}"
+      TERNEO_MQTT_DEVICE_HOST: "${TERNEO_MQTT_DEVICE_HOST:-}"
+      TERNEO_MQTT_DEVICE_PORT: "${TERNEO_MQTT_DEVICE_PORT:-${TERNEO_MQTT_PORT:-1883}}"
+    ports:
+      - "${TERNEO_BIND_ADDRESS:-0.0.0.0}:${TERNEO_HTTP_PORT:-8080}:${TERNEO_HTTP_PORT:-8080}"
+      - "${TERNEO_BIND_ADDRESS:-0.0.0.0}:${TERNEO_DISCOVERY_PORT:-23500}:${TERNEO_DISCOVERY_PORT:-23500}/udp"
+    volumes:
+      - ./data/panel:/data
+      - ./data/mqtt-auth:/mqtt-auth:ro
+      - ./data/mqtt-enrollment:/mqtt-enrollment
+    depends_on:
+      mqtt:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request;
+          host = os.environ['TERNEO_HTTP_HOST'];
+          host = {'0.0.0.0': '127.0.0.1', '::': '::1'}.get(host, host);
+          host = f'[{host}]' if ':' in host else host;
+          urllib.request.urlopen(f"http://{host}:{os.environ['TERNEO_HTTP_PORT']}/health", timeout=2).close()
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    entrypoint: ["/bin/sh", "/mosquitto/config/bootstrap.sh"]
+    ports:
+      - "${TERNEO_BIND_ADDRESS:-0.0.0.0}:${TERNEO_MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mqtt/mosquitto.acl:/mosquitto/config/terneo.acl:ro
+      - ./mqtt/bootstrap.sh:/mosquitto/config/bootstrap.sh:ro
+      - ./data/mqtt-auth:/mqtt-auth
+      - ./data/mqtt-data:/mosquitto/data
+      - ./data/mqtt-enrollment:/mqtt-enrollment
+      - ./data/mqtt-log:/mosquitto/log
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mosquitto_sub -h 127.0.0.1 -u terneo-reader -P "$$(cat /mqtt-auth/reader.password)"
+          -t 'terneo/+/get/+' -E -W 3
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped

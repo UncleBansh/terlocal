@@ -1,0 +1,15 @@
+user terneo-reader
+topic read terneo/+/get/+
+topic read terneo/+/+
+topic write terneo/+/set/powerOff
+topic write terneo/+/set/mode
+topic write terneo/+/set/setTemp
+
+pattern write terneo/%u/get/+
+pattern read terneo/%u/set/+
+pattern write terneo/%u/floorTemp
+pattern write terneo/%u/airTemp
+pattern write terneo/%u/protTemp
+pattern write terneo/%u/setTemp
+pattern write terneo/%u/powerOff
+pattern write terneo/%u/load

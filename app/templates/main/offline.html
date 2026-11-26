@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Terneo · Нет связи с панелью{% endblock %}
+
+{% block head %}
+  <style>
+    :root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; }
+    body { background: #10161c; color: #f1f6f5; margin: 0; min-height: 100svh; display: grid; place-items: center; }
+    main { width: min(24rem, calc(100% - 3rem)); }
+    h1 { line-height: 1.2; }
+    p { color: #9fadb5; }
+    a { display: inline-block; background: #83e7ce; color: #112722; border-radius: .5rem; padding: .6rem .9rem; font-weight: 650; text-decoration: none; }
+    a:focus-visible { outline: 2px solid #83e7ce; outline-offset: 3px; }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <main>
+    <h1>Нет связи с панелью Terneo</h1>
+    <p>Подключитесь к домашней сети и проверьте, что локальный сервер работает.</p>
+    <a href="{{ url_for('main.index') }}">Повторить подключение</a>
+  </main>
+{% endblock %}

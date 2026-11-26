@@ -1,0 +1,6 @@
+user terneo-reader
+topic read terneo/+/get/+
+
+# Repeat this block for each device, replacing the example ID.
+user tn0123456789abcdef
+topic write terneo/tn0123456789abcdef/get/+

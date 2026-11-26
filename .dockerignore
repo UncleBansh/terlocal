@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!requirements.txt
+!config.py
+!run.py
+!docker-entrypoint.sh
+!app/
+!app/**
+**/__pycache__/
+**/*.pyc
