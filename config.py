@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 
+
 def env_int(name: str, default: int, minimum: int, maximum: int | None = None) -> int:
     try:
         value = int(os.getenv(name, str(default)))
@@ -22,6 +23,7 @@ class Settings:
     http_threads: int
     db_path: Path
     poll_interval: int
+    discovery_enabled: bool
     discovery_port: int
     mqtt_only: bool
     mqtt_host: str
@@ -43,6 +45,7 @@ class Settings:
             http_threads=env_int("TERNEO_HTTP_THREADS", 8, 1),
             db_path=Path(os.getenv("TERNEO_DB_PATH", "terneo.sqlite3")),
             poll_interval=env_int("TERNEO_POLL_INTERVAL", 30, 5),
+            discovery_enabled=bool(env_int("TERNEO_DISCOVERY_ENABLED", 1, 0, 1)),
             discovery_port=env_int("TERNEO_DISCOVERY_PORT", 23500, 1, 65535),
             mqtt_only=mqtt_only == "1",
             mqtt_host=os.getenv("TERNEO_MQTT_HOST", ""),

@@ -1059,7 +1059,7 @@ function renderDiscovery(result) {
   const list = $("discovery-list");
   const count = result.devices.length;
   const newCount = result.devices.filter((device) => device.device_id === null && !device.address_in_use).length;
-  setText($("discovery-status"), !result.available ? "Сервер не может принимать объявления в сети."
+  setText($("discovery-status"), !result.available ? "Автопоиск недоступен. Устройство можно добавить вручную по IP."
     : count ? "Обнаружено: " + count + ". Можно добавить: " + newCount + "."
     : "Ожидаем объявления terneo. Список обновится сам.");
 

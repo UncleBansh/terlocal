@@ -30,9 +30,10 @@ def main():
     stop = threading.Event()
     workers = [
         threading.Thread(name="event-monitor", target=monitor_event_connections, args=(hub, stop), daemon=True),
-        threading.Thread(name="device-discovery", target=listen_for_address_changes,
-                         args=(hub, stop, settings.discovery_port), daemon=True),
     ]
+    if settings.discovery_enabled:
+        workers.append(threading.Thread(name="device-discovery", target=listen_for_address_changes,
+                                        args=(hub, stop, settings.discovery_port), daemon=True))
     if not settings.mqtt_only:
         workers.append(threading.Thread(name="device-poll", target=poll_devices,
                                         args=(hub, stop, settings.poll_interval), daemon=True))

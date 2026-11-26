@@ -52,11 +52,13 @@ jobs:
         run: docker compose --env-file env.example config --quiet
       - name: Build and start services
         run: docker compose --env-file env.example up --detach --build --wait --wait-timeout 90
-      - name: Check web panel and fresh device registry
+      - name: Check web panel, discovery and fresh device registry
         run: |
           base_url="http://127.0.0.1:${TERNEO_HTTP_PORT}"
           curl --fail --silent --show-error "$base_url/health" \
             | python3 -c 'import json, sys; assert json.load(sys.stdin)["ok"] is True'
+          curl --fail --silent --show-error "$base_url/api/discovery" \
+            | python3 -c 'import json, sys; assert json.load(sys.stdin)["available"] is True'
           curl --fail --silent --show-error "$base_url/api/devices" \
             | python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
       - name: Show logs on failure
