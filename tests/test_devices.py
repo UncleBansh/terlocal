@@ -209,12 +209,27 @@ class HubTests(DeviceTestCase):
         device = hub.refresh(device_id, check_clock=True)
         self.assertEqual(device['state']['floor_c'], 23.4)
         self.assertEqual([body['cmd'] for body in FakeDevice.calls], ['info', 1, 3])
+
+    def test_broker_disconnect_falls_back_to_verified_http(self):
+        mqtt = Mock(connected=True)
+        hub = Hub(str(Path(self.temp.name) / 'mqtt-fallback.sqlite3'), self.hub.client, mqtt=mqtt)
+        device_id = hub.add_device('Кухня', '127.0.0.1')['id']
+        client_id = mqtt_client_id(SERIAL)
+        self.assertTrue(hub.store_mqtt_readings(client_id, {'floor_c': 23.4, 'power_off': False}))
         FakeDevice.calls.clear()
 
         mqtt.connected = False
-        with self.assertRaisesRegex(APIError, 'broker is disconnected'):
-            hub.set_settings(device_id, {'power': True})
-        self.assertEqual(FakeDevice.calls, [])
+        self.assertEqual(hub.refresh(device_id)['state']['floor_c'], 25)
+        device = hub.set_settings(device_id, {'power': False})
+        self.assertIn({'sn': SERIAL, 'par': [[125, 7, '1']]}, FakeDevice.calls)
+        self.assertTrue(device['state']['power_off'])
+        self.assertEqual(hub.history(device_id, 1)[0]['source'], 'http')
+        mqtt.publish_settings.assert_not_called()
+
+        mqtt.connected = True
+        hub.store_mqtt_readings(client_id, {'power_off': True})
+        hub.set_settings(device_id, {'power': True})
+        mqtt.publish_settings.assert_called_once_with(client_id, {'powerOff': '0'})
 
     def test_mqtt_only_registration_and_refresh_without_thermostat_http(self):
         mqtt = Mock(connected=True)
@@ -229,6 +244,10 @@ class HubTests(DeviceTestCase):
         self.assertEqual(hub.refresh(device_id, check_clock=True)['diagnostics']['link']['status'], 'mqtt_only')
         hub.set_settings(device_id, {'mode': 'schedule'})
         mqtt.publish_settings.assert_called_once_with(mqtt_client_id(SERIAL), {'mode': '0'})
+        mqtt.connected = False
+        with self.assertRaisesRegex(APIError, 'broker is disconnected'):
+            hub.set_settings(device_id, {'mode': 'manual'})
+        mqtt.connected = True
         hub.store_mqtt_readings(mqtt_client_id(SERIAL), {'floor_c': 24}, command_topics=False)
         self.assertFalse(hub.get_device(device_id)['mqtt']['control'])
         with self.assertRaisesRegex(APIError, 'telemetry-only MQTT topics'):

@@ -1,6 +1,7 @@
 """Send Terneo commands and combine publications from the local MQTT broker."""
 
 import hashlib
+import logging
 import math
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ TEMPERATURE_FIELDS = {
 }
 BIT_FIELDS = {"load": "heating", "powerOff": "power_off"}
 COMMAND_FIELDS = {"setTemp", "powerOff", "mode"}
+logger = logging.getLogger(__name__)
 
 
 class MQTTCommandError(Exception):
@@ -138,6 +140,12 @@ def receive_mqtt(hub, stop: threading.Event, transport: MQTTTransport):
         else:
             print(f"MQTT connection failed: {reason_code}", flush=True)
 
+    def on_disconnect(client, userdata, flags_or_code, reason_code=None, properties=None):
+        if not stop.is_set():
+            code = flags_or_code if reason_code is None else reason_code
+            logger.warning("MQTT disconnected from %s:%s (%s); waiting for reconnection",
+                           transport.host, transport.port, code)
+
     def on_message(client, userdata, message):
         if message.retain:
             return
@@ -152,6 +160,7 @@ def receive_mqtt(hub, stop: threading.Event, transport: MQTTTransport):
                 pending[client_id] = (start, fields, structured or message.topic.count("/") == 3)
 
     client.on_connect = on_connect
+    client.on_disconnect = on_disconnect
     client.on_message = on_message
     client.connect_async(transport.host, transport.port)
     client.loop_start()

@@ -115,14 +115,18 @@ class Hub:
         command_topics = bool(data.pop("mqtt_command_topics"))
         mqtt_supported = self.mqtt_enabled and clock_mqtt
         mqtt_active = self._mqtt_active(row)
+        mqtt_connected = self.mqtt is not None and self.mqtt.connected
         data["mqtt"] = {"enabled": mqtt_supported, "active": mqtt_active, "last_seen": mqtt_seen,
                         "client_id": mqtt_client_id(data["serial"]), "only": self.mqtt_only,
-                        "control": bool(mqtt_active and command_topics and self.mqtt and self.mqtt.connected
+                        "control": bool(mqtt_active and command_topics and mqtt_connected
                                         and supports_mqtt_control(firmware))}
         fresh_http = self._http_fresh(data["last_seen"], mqtt_active) and not data["last_error"]
         if mqtt_active:
             readings = json.loads(mqtt_values)
-            data["state"] = {**(data["state"] or {}), **readings} if fresh_http else readings
+            http_state = data["state"] or {}
+            if fresh_http and self.mqtt is not None and not mqtt_connected and data["last_seen"] >= mqtt_seen:
+                readings.update({key: value for key, value in http_state.items() if value is not None})
+            data["state"] = {**http_state, **readings} if fresh_http else readings
         data["diagnostics"] = self._diagnostics(data)
         return data
 
@@ -591,7 +595,8 @@ class Hub:
                 return self._public(row)
             previous_firmware = firmware = stored_firmware(row)
             firmware_checked_at = row["firmware_checked_at"]
-            mqtt_active = self.mqtt is not None and self._mqtt_active(row) and not force_http
+            mqtt_connected = self.mqtt is not None and self.mqtt.connected
+            mqtt_active = mqtt_connected and self._mqtt_active(row) and not force_http
             firmware_due = not recent_at(firmware_checked_at, FIRMWARE_CHECK_INTERVAL)
             if mqtt_active and not (check_clock or firmware_due):
                 return self._public(row)
@@ -622,7 +627,8 @@ class Hub:
                 )
                 last_mqtt = db.execute("SELECT received_at FROM mqtt_readings WHERE device_id=?", (device_id,)).fetchone()
                 mqtt_preferred = bool(self.mqtt_enabled and supports_clock_mqtt(firmware) and last_mqtt
-                                      and recent_at(last_mqtt[0], MQTT_STALE_AFTER))
+                                      and recent_at(last_mqtt[0], MQTT_STALE_AFTER)
+                                      and (self.mqtt is None or mqtt_connected))
                 self._observe_device(db, device_id, stamp, None if mqtt_preferred else state["setpoint_c"])
                 if not mqtt_active:
                     if diagnostic_readings:
@@ -727,7 +733,8 @@ class Hub:
         with self.lock, self._db() as db:
             row = self._row(db, device_id)
             firmware = stored_firmware(row)
-            if self.mqtt_only or (self.mqtt and row["mqtt_command_topics"] and self._mqtt_active(row) and supports_mqtt_control(firmware)):
+            if self.mqtt_only or (self.mqtt and self.mqtt.connected and row["mqtt_command_topics"]
+                                  and self._mqtt_active(row) and supports_mqtt_control(firmware)):
                 return self._publish_mqtt_settings(row, power, mode, target)
             values = self._write_context(row)
             changes = []
