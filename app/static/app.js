@@ -74,6 +74,13 @@ function readParameter(device, key, fallback = null) {
   return Number.isInteger(value) ? value : fallback;
 }
 
+function readPowerOff(device) {
+  const powerOff = device?.state?.power_off;
+  if (typeof powerOff === "boolean") return powerOff;
+  const parameter = readParameter(device, 125);
+  return parameter === 0 ? false : parameter === 1 ? true : null;
+}
+
 function bounds(device) {
   const air = [1, 2].includes(readParameter(device, 3));
   return {
@@ -210,7 +217,7 @@ function renderDevices() {
     const live = Boolean(hasLiveData(device));
     const value = device.state?.[sensor(device.state)];
     button.dataset.online = live;
-    button.dataset.heating = live && device.state?.heating === true && Number.isFinite(value);
+    button.dataset.powered = live && readPowerOff(device) === false && Number.isFinite(value);
     if (device.id === selectedId) button.setAttribute("aria-current", "true");
     else button.removeAttribute("aria-current");
     setText(button.children[0], device.name);
@@ -227,7 +234,7 @@ function renderDevices() {
   setText($("picker-device-name"), current?.name || "Выбрать устройство");
   reading.hidden = !current;
   reading.dataset.online = Boolean(live);
-  reading.dataset.heating = Boolean(live && current?.state?.heating === true && Number.isFinite(value));
+  reading.dataset.powered = Boolean(live && readPowerOff(current) === false && Number.isFinite(value));
   setText(reading, live ? temperature(value) : "Офлайн");
 }
 
@@ -258,7 +265,7 @@ function renderDevice() {
   const air = activeSensor === "air_c";
   const legacy = device.legacy_firmware;
   const diagnosticsOnly = device.diagnostics?.link?.status === "diagnostics_only";
-  const powerOff = state.power_off ?? (readParameter(device, 125) === null ? null : readParameter(device, 125) === 1);
+  const powerOff = readPowerOff(device);
   const currentMode = modeNames[state.mode] ? state.mode : "";
   const value = state[activeSensor];
   const sample = device.mqtt?.active || device.mqtt?.only ? device.mqtt.last_seen : device.last_seen;
