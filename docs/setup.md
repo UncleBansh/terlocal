@@ -36,8 +36,8 @@ curl --fail --silent --show-error http://127.0.0.1:8080/health
 | `TERNEO_DISCOVERY_ENABLED` | `1` | Приём UDP-объявлений. |
 | `TERNEO_DISCOVERY_PORT` | `23500` | UDP-порт для объявлений терморегуляторов. |
 | `TERNEO_MQTT_PORT` | `1883` | Опубликованный TCP-порт встроенного брокера. |
-| `TERNEO_MQTT_HOST` | `127.0.0.1` | Хост брокера для панели. Пустое значение отключает подключение панели к брокеру. |
-| `TERNEO_MQTT_BROKER_PORT` | значение `TERNEO_MQTT_PORT` | Порт подключения панели к брокеру. Для встроенного брокера используется опубликованный порт. |
+| `TERNEO_MQTT_HOST` | `mqtt` | Значение `mqtt` выбирает встроенный Mosquitto. Для другого брокера укажите его адрес. Пустое значение отключает подключение панели к брокеру. |
+| `TERNEO_MQTT_BROKER_PORT` | значение `TERNEO_MQTT_PORT` | Порт подключения панели при явно заданном адресе брокера. При `TERNEO_MQTT_HOST=mqtt` используется опубликованный порт `TERNEO_MQTT_PORT`. |
 | `TERNEO_MQTT_USER` | `terneo-reader` | Имя MQTT-пользователя панели. |
 | `TERNEO_MQTT_PASSWORD_FILE` | `/mqtt-auth/reader.password` | Файл с паролем MQTT-пользователя панели. |
 | `TERNEO_MQTT_ENROLLMENT_DIR` | `/mqtt-enrollment` | Общий каталог автоматической настройки пользователей MQTT. |
@@ -61,9 +61,9 @@ curl --fail --silent --show-error http://127.0.0.1:8080/health
 
 Панель запускается в сети хоста из основного `compose.yaml` и принимает широковещательные UDP-объявления с реальными IP терморегуляторов. Этот режим проверен с Docker Engine в WSL. Docker Desktop требует включить **Enable host networking** в настройках. [Сетевой режим хоста в Docker](https://docs.docker.com/engine/network/drivers/host/)
 
-Панель подключается к встроенному Mosquitto через опубликованный порт на `127.0.0.1`. Если брокер опубликован на конкретном LAN-адресе вместо всех интерфейсов, укажите этот адрес в `TERNEO_MQTT_HOST`.
+При `TERNEO_MQTT_HOST=mqtt` панель подключается к встроенному Mosquitto через опубликованный порт на `127.0.0.1` при привязке к `0.0.0.0` или через конкретный адрес из `TERNEO_BIND_ADDRESS`.
 
-При обновлении установки с двумя файлами Compose удалите настройку `COMPOSE_FILE` из `.env`. Если в старом `.env` у встроенного брокера указан хост `mqtt`, смените его на `127.0.0.1`. Для встроенного брокера можно убрать `TERNEO_MQTT_BROKER_PORT`, чтобы панель брала порт из `TERNEO_MQTT_PORT`. Затем запустите `docker compose up -d --build`.
+При обновлении установки со старым `.env` значение `TERNEO_MQTT_HOST=mqtt` и опубликованный порт подхватываются автоматически. Запустите `docker compose up -d --build`. Если для прежней установки в `.env` задан `COMPOSE_FILE`, выберите текущий файл явно командой `docker compose -f compose.yaml up -d --build`.
 
 ### Ручная настройка MQTT
 

@@ -44,6 +44,8 @@ jobs:
       TERNEO_BIND_ADDRESS: 127.0.0.1
       TERNEO_HTTP_PORT: '18080'
       TERNEO_MQTT_PORT: '18883'
+      TERNEO_MQTT_HOST: mqtt
+      TERNEO_MQTT_BROKER_PORT: '1883'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,6 +63,9 @@ jobs:
             | python3 -c 'import json, sys; assert json.load(sys.stdin)["available"] is True'
           curl --fail --silent --show-error "$base_url/api/devices" \
             | python3 -c 'import json, sys; assert json.load(sys.stdin) == []'
+      - name: Check MQTT connection with legacy environment settings
+        run: |
+          timeout 30 sh -ec 'until docker compose --env-file env.example logs --no-color panel | grep -Fq "MQTT connected; subscribed to Terneo telemetry"; do sleep 1; done'
       - name: Show logs on failure
         if: failure()
         run: docker compose --env-file env.example logs --no-color panel mqtt
