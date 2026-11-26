@@ -1,4 +1,4 @@
-"""Application factory for the Terneo Flask panel."""
+"""Application factory for the terlocal panel."""
 
 from flask import Flask
 from werkzeug.exceptions import HTTPException
@@ -17,7 +17,7 @@ def create_app(settings: Settings | None = None, *, hub: Hub | None = None) -> F
     app = Flask(__name__, static_url_path="/assets")
     app.config["MAX_CONTENT_LENGTH"] = MAX_JSON_BYTES
     app.json.ensure_ascii = False
-    app.extensions["terneo_hub"] = hub if hub is not None else build_hub(settings or Settings.from_env())
+    app.extensions["terlocal_hub"] = hub if hub is not None else build_hub(settings or Settings.from_env())
     app.url_map.strict_slashes = False
     app.register_blueprint(main)
     app.register_blueprint(api)

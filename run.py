@@ -22,9 +22,9 @@ def main():
         settings = Settings.from_env()
         app = create_app(settings)
     except (ValueError, OSError) as exc:
-        raise SystemExit(f"Terneo configuration error: {exc}") from exc
+        raise SystemExit(f"terlocal configuration error: {exc}") from exc
 
-    hub = app.extensions["terneo_hub"]
+    hub = app.extensions["terlocal_hub"]
     server = create_server(app, host=settings.http_host, port=settings.http_port,
                            threads=settings.http_threads, max_request_body_size=1024 * 1024)
     stop = threading.Event()
@@ -46,7 +46,7 @@ def main():
         raise SystemExit(0)
 
     signal.signal(signal.SIGTERM, shutdown)
-    logger.info("Terneo Flask panel listening on %s:%d", settings.http_host, settings.http_port)
+    logger.info("terlocal listening on %s:%d", settings.http_host, settings.http_port)
     try:
         server.run()
     finally:

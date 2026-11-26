@@ -1,6 +1,7 @@
 "use strict";
 
-const CACHE_NAME = "terneo-offline-v1";
+const CACHE_PREFIX = "terlocal-offline-";
+const CACHE_NAME = CACHE_PREFIX + "v1";
 const OFFLINE_PAGE = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -14,8 +15,9 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter((name) => name.startsWith("terneo-offline-") && name !== CACHE_NAME)
-      .map((name) => caches.delete(name)));
+    const staleCaches = names.filter((name) => name !== CACHE_NAME &&
+      (name.startsWith(CACHE_PREFIX) || name.startsWith("terneo-offline-")));
+    await Promise.all(staleCaches.map((name) => caches.delete(name)));
     await self.clients.claim();
   })());
 });

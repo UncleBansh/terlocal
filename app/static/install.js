@@ -31,7 +31,7 @@ installButton.addEventListener("click", async () => {
       await prompt.prompt();
       return;
     } catch (error) {
-      console.warn("Terneo installation prompt failed", error);
+      console.warn("terlocal installation prompt failed", error);
     }
   }
   installDialog.showModal();
@@ -39,6 +39,6 @@ installButton.addEventListener("click", async () => {
 
 if (window.isSecureContext && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch((error) => {
-    console.warn("Terneo service worker registration failed", error);
+    console.warn("terlocal service worker registration failed", error);
   });
 }

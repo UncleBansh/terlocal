@@ -12,7 +12,7 @@ from config import Settings
 
 
 def get_hub() -> Hub:
-    return current_app.extensions["terneo_hub"]
+    return current_app.extensions["terlocal_hub"]
 
 
 def build_hub(settings: Settings) -> Hub:

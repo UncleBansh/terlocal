@@ -1,1 +1,1 @@
-"""Tests for the Terneo panel."""
+"""Tests for the terlocal panel."""
